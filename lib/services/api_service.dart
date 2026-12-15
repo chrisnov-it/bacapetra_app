@@ -8,10 +8,24 @@ import '../models/post.dart';
 import '../models/category.dart';
 import '../models/author.dart';
 import '../models/comment.dart';
+import '../utils/constants.dart';
+
 final Logger _logger = Logger('ApiService'); // Create a logger instance
 
+class CommentSubmitResult {
+  final bool ok;
+  final String message;
+  final Comment? comment;
+
+  const CommentSubmitResult({
+    required this.ok,
+    required this.message,
+    this.comment,
+  });
+}
+
 class ApiService {
-  static const String _baseUrl = 'https://www.bacapetra.co/wp-json/wp/v2';
+  static String get _baseUrl => AppConstants.wpApiBase;
 
   static Future<List<Post>> fetchPosts({int page = 1, int perPage = 10}) async {
     try {
@@ -59,7 +73,8 @@ class ApiService {
 
   static Future<List<Post>> fetchSearchResults(String query, {int page = 1, int perPage = 10}) async {
     try {
-      final uri = Uri.parse('$_baseUrl/posts?search=$query&_embed&page=$page&per_page=$perPage');
+      final encoded = Uri.encodeQueryComponent(query.trim());
+      final uri = Uri.parse('$_baseUrl/posts?search=$encoded&_embed&page=$page&per_page=$perPage');
       _logger.info('Fetching search results from: $uri');
       final response = await http.get(uri);
 
@@ -120,6 +135,42 @@ class ApiService {
       }
     } catch (e, stackTrace) {
       _logger.severe('Exception while fetching post by slug: $e', e, stackTrace);
+    }
+    return null;
+  }
+
+  static Future<Post?> fetchStickyPost() async {
+    try {
+      final uri = Uri.parse('$_baseUrl/posts?sticky=true&_embed&per_page=1');
+      _logger.info('Fetching sticky post from: $uri');
+      final response = await http.get(uri);
+
+      if (response.statusCode == 200) {
+        final List jsonResponse = json.decode(response.body);
+        if (jsonResponse.isNotEmpty) {
+          return Post.fromJson(jsonResponse.first);
+        }
+      }
+    } catch (e, stackTrace) {
+      _logger.warning('Exception while fetching sticky post: $e', e, stackTrace);
+    }
+    return null;
+  }
+
+  static Future<Author?> fetchAuthorBySlug(String slug) async {
+    try {
+      final uri = Uri.parse('$_baseUrl/tags?slug=${Uri.encodeQueryComponent(slug)}');
+      _logger.info('Fetching author by slug from: $uri');
+      final response = await http.get(uri);
+
+      if (response.statusCode == 200) {
+        final List jsonResponse = json.decode(response.body);
+        if (jsonResponse.isNotEmpty) {
+          return Author.fromJson(jsonResponse.first as Map<String, dynamic>);
+        }
+      }
+    } catch (e, stackTrace) {
+      _logger.severe('Exception while fetching author by slug: $e', e, stackTrace);
     }
     return null;
   }
@@ -247,44 +298,43 @@ class ApiService {
 
   static Future<List<Comment>> fetchComments(int postId) async {
     try {
-      final uri = Uri.parse('$_baseUrl/comments?post=$postId&per_page=50');
+      final uri = Uri.parse(
+        '$_baseUrl/comments?post=$postId&per_page=100&order=asc&status=approve',
+      );
       _logger.info('Fetching comments for post $postId from: $uri');
       final response = await http.get(uri);
 
       _logger.info('Response status: ${response.statusCode}');
 
       if (response.statusCode == 200) {
-        List jsonResponse = json.decode(response.body);
-        final comments = jsonResponse.map((comment) => Comment.fromJson(comment)).toList();
+        final List jsonResponse = json.decode(response.body);
+        final flatComments =
+            jsonResponse.map((comment) => Comment.fromJson(comment)).toList();
 
-        // Organize comments into threads (parent-child relationships)
-        final topLevelComments = <Comment>[];
-        final commentMap = <int, Comment>{};
-
-        // First pass: create all comments
-        for (final comment in comments) {
-          commentMap[comment.id] = comment;
+        // Susun pohon komentar (top-level & balasan berjenjang) secara akurat
+        final childrenByParent = <int, List<Comment>>{};
+        for (final comment in flatComments) {
+          childrenByParent.putIfAbsent(comment.parent, () => []).add(comment);
         }
 
-        // Second pass: organize into hierarchy
-        for (final comment in comments) {
-          if (comment.parent == 0) {
-            // Top-level comment
-            topLevelComments.add(comment);
-          } else {
-            // Reply - add to parent's replies
-            final parent = commentMap[comment.parent];
-            if (parent != null) {
-              final updatedParent = parent.copyWith(
-                replies: [...parent.replies, comment],
-              );
-              commentMap[comment.parent] = updatedParent;
-            }
-          }
+        Comment attachReplies(Comment node) {
+          final directReplies = childrenByParent[node.id] ?? const <Comment>[];
+          if (directReplies.isEmpty) return node;
+          return node.copyWith(
+            replies: directReplies.map(attachReplies).toList(),
+          );
         }
 
-        _logger.info('Successfully fetched ${topLevelComments.length} top-level comments for post $postId');
-        return topLevelComments;
+        final idSet = flatComments.map((c) => c.id).toSet();
+        final roots = flatComments
+            .where((c) => c.parent == 0 || !idSet.contains(c.parent))
+            .map(attachReplies)
+            .toList();
+
+        _logger.info(
+          'Successfully fetched ${roots.length} top-level comments (${flatComments.length} total) for post $postId',
+        );
+        return roots;
       } else {
         _logger.severe('Failed to load comments. Status: ${response.statusCode}, Body: ${response.body}');
         throw Exception('Failed to load comments. Status: ${response.statusCode}');
@@ -295,7 +345,7 @@ class ApiService {
     }
   }
 
-  static Future<Comment> postComment({
+  static Future<CommentSubmitResult> postComment({
     required int postId,
     required String authorName,
     required String authorEmail,
@@ -304,35 +354,65 @@ class ApiService {
   }) async {
     try {
       final uri = Uri.parse('$_baseUrl/comments');
-      _logger.info('Posting comment to post $postId');
+      _logger.info('Posting comment to post $postId (parent: $parent) at $uri');
 
       final response = await http.post(
         uri,
         headers: {
           'Content-Type': 'application/json',
+          'Accept': 'application/json',
         },
         body: json.encode({
           'post': postId,
-          'author_name': authorName,
-          'author_email': authorEmail,
-          'content': content,
-          'parent': parent,
+          'author_name': authorName.trim(),
+          'author_email': authorEmail.trim(),
+          'content': content.trim(),
+          if (parent > 0) 'parent': parent,
         }),
       );
 
-      _logger.info('Response status: ${response.statusCode}');
+      _logger.info('Post comment status: ${response.statusCode}');
 
-      if (response.statusCode == 201) {
-        final jsonResponse = json.decode(response.body);
-        _logger.info('Successfully posted comment');
-        return Comment.fromJson(jsonResponse);
-      } else {
-        _logger.severe('Failed to post comment. Status: ${response.statusCode}, Body: ${response.body}');
-        throw Exception('Failed to post comment. Status: ${response.statusCode}');
+      Map<String, dynamic> bodyMap = const {};
+      try {
+        final decoded = json.decode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          bodyMap = decoded;
+        }
+      } catch (_) {}
+
+      if (response.statusCode == 201 || response.statusCode == 200) {
+        final status = (bodyMap['status'] as String?) ?? 'hold';
+        final comment = bodyMap.isNotEmpty ? Comment.fromJson(bodyMap) : null;
+        final msg = status == 'approved'
+            ? 'Terima kasih! Komentar Anda telah diterbitkan.'
+            : 'Terima kasih! Komentar Anda telah diterima dan menunggu moderasi redaksi.';
+        return CommentSubmitResult(ok: true, message: msg, comment: comment);
       }
+
+      final rawMsg = (bodyMap['message'] as String?) ?? '';
+      final cleanMsg = rawMsg.replaceAll(RegExp(r'<[^>]+>'), '').trim();
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        return CommentSubmitResult(
+          ok: false,
+          message: cleanMsg.isNotEmpty
+              ? cleanMsg
+              : 'Pengiriman komentar anonim belum diaktifkan di server WordPress. Silakan coba lagi setelah aktivasi moderasi.',
+        );
+      }
+
+      return CommentSubmitResult(
+        ok: false,
+        message: cleanMsg.isNotEmpty
+            ? cleanMsg
+            : 'Komentar gagal dikirim (HTTP ${response.statusCode}). Silakan coba lagi.',
+      );
     } catch (e, stackTrace) {
       _logger.severe('Exception while posting comment: $e', e, stackTrace);
-      throw Exception('Failed to post comment: $e');
+      return const CommentSubmitResult(
+        ok: false,
+        message: 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.',
+      );
     }
   }
 
@@ -454,19 +534,9 @@ class ApiService {
         final commentCountFutures = posts.map((post) => fetchCommentCount(post.id)).toList();
         final commentCounts = await Future.wait(commentCountFutures);
 
-        // Update posts with real comment counts
+        // Update posts with real comment counts (preserving all v2.0 metadata)
         for (int i = 0; i < posts.length; i++) {
-          posts[i] = Post(
-            id: posts[i].id,
-            title: posts[i].title,
-            excerpt: posts[i].excerpt,
-            content: posts[i].content,
-            imageUrl: posts[i].imageUrl,
-            tags: posts[i].tags,
-            link: posts[i].link,
-            categories: posts[i].categories,
-            commentCount: commentCounts[i],
-          );
+          posts[i] = posts[i].copyWith(commentCount: commentCounts[i]);
         }
 
         // Sort by comment count (descending) for popularity

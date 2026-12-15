@@ -17,7 +17,7 @@ if (keystorePropertiesFile.exists()) {
 android {
     namespace = "co.bacapetra.bacapetra_app"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "27.0.12077973"
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
@@ -48,8 +48,12 @@ android {
 
     buildTypes {
         release {
-            // Ubah bagian ini agar menggunakan config release yang baru dibuat
-            signingConfig = signingConfigs.getByName("release")
+            // Gunakan keystore release jika key.properties tersedia, fallback ke debug untuk build CI
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             
             // Tambahkan optimasi tambahan untuk Play Store
             isMinifyEnabled = true

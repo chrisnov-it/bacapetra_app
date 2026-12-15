@@ -1,18 +1,30 @@
 // lib/screens/beranda_screen.dart
 
-import 'package:flutter/material.dart';
-import 'detail_artikel_screen.dart';
-import '../services/api_service.dart'; // Import ApiService
-import '../models/post.dart';
-import '../utils/html_utils.dart';
-import 'package:logging/logging.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/material.dart';
+import 'package:logging/logging.dart';
+
+import '../models/post.dart';
+import '../services/api_service.dart';
+import '../theme/app_colors.dart';
+import '../theme/app_theme.dart';
+import '../utils/html_utils.dart';
+import '../widgets/hero_card.dart';
+import '../widgets/post_card.dart';
+import 'detail_artikel_screen.dart';
 
 final Logger _logger = Logger('BerandaScreen');
 
-// fetchPosts() function has been moved to ApiService
+class _BerandaFeedData {
+  final Post? heroPost;
+  final List<Post> feedPosts;
 
-// Ubah nama widget dari HomePage menjadi BerandaScreen
+  const _BerandaFeedData({
+    required this.heroPost,
+    required this.feedPosts,
+  });
+}
+
 class BerandaScreen extends StatefulWidget {
   const BerandaScreen({super.key});
 
@@ -21,413 +33,163 @@ class BerandaScreen extends StatefulWidget {
 }
 
 class _BerandaScreenState extends State<BerandaScreen> {
-  late Future<List<Post>> futurePosts;
-  late Future<List<Post>> futurePopularPosts;
-  String errorMessage = '';
+  late Future<_BerandaFeedData> _futureFeed;
+  late Future<List<Post>> _futurePopularPosts;
 
   @override
   void initState() {
     super.initState();
-    _loadPosts();
+    _loadData();
   }
 
-  Future<void> _loadPosts() async {
+  void _loadData() {
+    _futureFeed = _fetchFeed();
+    _futurePopularPosts = ApiService.fetchPopularPosts(perPage: 6);
+  }
+
+  Future<_BerandaFeedData> _fetchFeed() async {
+    final results = await Future.wait([
+      ApiService.fetchStickyPost(),
+      ApiService.fetchDiversePosts(postsPerCategory: 2),
+    ]);
+
+    final sticky = results[0] as Post?;
+    final diverse = results[1] as List<Post>;
+
+    if (diverse.isEmpty && sticky == null) {
+      return const _BerandaFeedData(heroPost: null, feedPosts: []);
+    }
+
+    final hero = sticky ?? diverse.first;
+    final rest = diverse.where((p) => p.id != hero.id).toList();
+
+    return _BerandaFeedData(heroPost: hero, feedPosts: rest);
+  }
+
+  Future<void> _refreshPosts() async {
     setState(() {
-      errorMessage = '';
+      _loadData();
     });
     try {
-      futurePosts = ApiService.fetchDiversePosts(postsPerCategory: 2);
-      futurePopularPosts = ApiService.fetchPopularPosts(perPage: 5);
-    } catch (e, stackTrace) {
-      _logger.severe('Error loading posts: $e', e, stackTrace);
-      setState(() {
-        errorMessage = 'Gagal memuat tulisan: $e';
-      });
-    }
-  }
-
-  // Fungsi untuk memuat ulang data post
-  Future<void> _refreshPosts() async {
-    _loadPosts();
+      await _futureFeed;
+    } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<List<Post>>(
-      future: futurePosts,
+    final colors = context.colors;
+
+    return FutureBuilder<_BerandaFeedData>(
+      future: _futureFeed,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return Center(
+            child: CircularProgressIndicator(color: colors.accent),
+          );
         } else if (snapshot.hasError) {
           _logger.severe('Snapshot error: ${snapshot.error}');
           return Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text('Gagal memuat tulisan.\nSilakan coba lagi.'),
-                if (snapshot.error != null)
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Text(
-                      snapshot.error.toString(),
-                      style: const TextStyle(fontSize: 12, color: Colors.red),
+            child: Padding(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    Icons.cloud_off_rounded,
+                    size: 48,
+                    color: colors.inkMuted,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Gagal memuat tulisan',
+                    style: AppTheme.serif(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      color: colors.ink,
                     ),
                   ),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: _refreshPosts,
-                  child: const Text('Coba Lagi'),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    'Periksa koneksi internet Anda lalu coba muat ulang.',
+                    textAlign: TextAlign.center,
+                    style: AppTheme.sans(color: colors.inkMuted),
+                  ),
+                  const SizedBox(height: 18),
+                  ElevatedButton.icon(
+                    onPressed: _refreshPosts,
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    label: const Text('Coba Lagi'),
+                  ),
+                ],
+              ),
             ),
           );
-        } else if (snapshot.hasData && snapshot.data!.isNotEmpty) {
+        } else if (snapshot.hasData &&
+            (snapshot.data!.heroPost != null ||
+                snapshot.data!.feedPosts.isNotEmpty)) {
+          final feed = snapshot.data!;
+
           return RefreshIndicator(
+            color: colors.terra,
             onRefresh: _refreshPosts,
             child: CustomScrollView(
               slivers: [
-                // Popular Posts Section
+                // 1. Hero Tajuk Utama
+                if (feed.heroPost != null)
+                  SliverToBoxAdapter(
+                    child: HeroPostCard(
+                      post: feed.heroPost!,
+                      badgeLabel: feed.heroPost!.sticky
+                          ? 'TAJUK UTAMA'
+                          : 'PILIHAN REDAKSI',
+                    ),
+                  ),
+
+                // 2. Rail Horizontal Ramai Dibincangkan (Populer)
                 SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.trending_up,
-                              color: Theme.of(context).colorScheme.secondary,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Populer',
-                              style: Theme.of(context).textTheme.titleMedium
-                                  ?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.secondary,
-                                  ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      FutureBuilder<List<Post>>(
-                        future: futurePopularPosts,
-                        builder: (context, popularSnapshot) {
-                          if (popularSnapshot.connectionState ==
-                              ConnectionState.waiting) {
-                            return const SizedBox(
-                              height: 120,
-                              child: Center(child: CircularProgressIndicator()),
-                            );
-                          } else if (popularSnapshot.hasData &&
-                              popularSnapshot.data!.isNotEmpty) {
-                            // Filter posts that have comments (commentCount > 0)
-                            final postsWithComments = popularSnapshot.data!
-                                .where((post) => post.commentCount > 0)
-                                .take(5)
-                                .toList();
+                  child: _buildPopularRail(context, colors),
+                ),
 
-                            if (postsWithComments.isEmpty) {
-                              return const SizedBox.shrink(); // Don't show section if no posts have comments
-                            }
-
-                            return SizedBox(
-                              height: 200,
-                              child: ListView.builder(
-                                scrollDirection: Axis.horizontal,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16.0,
-                                ),
-                                itemCount: postsWithComments.length,
-                                itemBuilder: (context, index) {
-                                  Post post = postsWithComments[index];
-                                  return GestureDetector(
-                                    onTap: () {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => DetailArtikelScreen(
-                                            post: post,
-                                            heroTag:
-                                                'popular-post-image-${post.id}',
-                                          ),
-                                        ),
-                                      );
-                                    },
-                                    child: Container(
-                                      width: 160,
-                                      margin: const EdgeInsets.only(
-                                        right: 12.0,
-                                      ),
-                                      child: Card(
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            8.0,
-                                          ),
-                                        ),
-                                        clipBehavior:
-                                            Clip.antiAliasWithSaveLayer,
-                                        elevation: 3,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            if (post.imageUrl != null)
-                                              Hero(
-                                                tag:
-                                                    'popular-post-image-${post.id}',
-                                                child: CachedNetworkImage(
-                                                  imageUrl: post.imageUrl!,
-                                                  width: double.infinity,
-                                                  height: 100,
-                                                  fit: BoxFit.cover,
-                                                  placeholder: (context, url) =>
-                                                      const SizedBox(
-                                                        height: 100,
-                                                        child: Center(
-                                                          child:
-                                                              CircularProgressIndicator(),
-                                                        ),
-                                                      ),
-                                                  errorWidget:
-                                                      (
-                                                        context,
-                                                        url,
-                                                        error,
-                                                      ) => const SizedBox(
-                                                        height: 100,
-                                                        child: Icon(
-                                                          Icons.broken_image,
-                                                          size: 20,
-                                                        ),
-                                                      ),
-                                                ),
-                                              ),
-                                            Padding(
-                                              padding: const EdgeInsets.all(
-                                                8.0,
-                                              ),
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    unescape.convert(
-                                                      post.title,
-                                                    ),
-                                                    maxLines: 2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    style: Theme.of(context)
-                                                        .textTheme
-                                                        .bodySmall
-                                                        ?.copyWith(
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                        ),
-                                                  ),
-                                                  const SizedBox(height: 4),
-                                                  Row(
-                                                    children: [
-                                                      Icon(
-                                                        Icons.comment,
-                                                        size: 12,
-                                                        color: Theme.of(
-                                                          context,
-                                                        ).colorScheme.secondary,
-                                                      ),
-                                                      const SizedBox(width: 2),
-                                                      Text(
-                                                        '${post.commentCount} komentar',
-                                                        style: Theme.of(context)
-                                                            .textTheme
-                                                            .bodySmall
-                                                            ?.copyWith(
-                                                              color:
-                                                                  Theme.of(
-                                                                        context,
-                                                                      )
-                                                                      .colorScheme
-                                                                      .secondary,
-                                                              fontSize: 10,
-                                                            ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            );
-                          } else {
-                            return const SizedBox.shrink();
-                          }
-                        },
-                      ),
-                      const Divider(),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16.0,
-                          vertical: 8.0,
+                // 3. Section Header: Tulisan Terbaru
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 4,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: colors.accent,
+                            borderRadius: BorderRadius.circular(2),
+                          ),
                         ),
-                        child: Text(
-                          'Semua Tulisan',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold),
+                        const SizedBox(width: 10),
+                        Text(
+                          'Tulisan Terbaru',
+                          style: AppTheme.serif(
+                            fontSize: 23,
+                            fontWeight: FontWeight.w700,
+                            color: colors.ink,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-                // Regular Posts List
+
+                // 4. Feed Artikel dengan PostCard v2.0 (Prosa & Puisi)
                 SliverList(
-                  delegate: SliverChildBuilderDelegate((context, index) {
-                    Post post = snapshot.data![index];
-                    return GestureDetector(
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                DetailArtikelScreen(post: post),
-                          ),
-                        );
-                      },
-                      child: Card(
-                        margin: const EdgeInsets.symmetric(
-                          vertical: 12.0,
-                          horizontal: 16.0,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12.0),
-                        ),
-                        clipBehavior: Clip.antiAliasWithSaveLayer,
-                        elevation: 5,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (post.imageUrl != null)
-                              Hero(
-                                tag: 'post-image-${post.id}',
-                                child: CachedNetworkImage(
-                                  imageUrl: post.imageUrl!,
-                                  width: double.infinity,
-                                  height: 200,
-                                  fit: BoxFit.cover,
-                                  placeholder: (context, url) => const SizedBox(
-                                    height: 200,
-                                    child: Center(
-                                      child: CircularProgressIndicator(),
-                                    ),
-                                  ),
-                                  errorWidget: (context, url, error) =>
-                                      const SizedBox(
-                                        height: 200,
-                                        child: Icon(
-                                          Icons.broken_image,
-                                          size: 40,
-                                        ),
-                                      ),
-                                ),
-                              ),
-                            Padding(
-                              padding: const EdgeInsets.all(16.0),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (post.categories.isNotEmpty)
-                                    Wrap(
-                                      spacing: 8.0,
-                                      runSpacing: 4.0,
-                                      children: post.categories.map((category) {
-                                        return Chip(
-                                          label: Text(category),
-                                          labelStyle: const TextStyle(
-                                            fontSize: 12,
-                                          ),
-                                          backgroundColor: Theme.of(context)
-                                              .colorScheme
-                                              .secondary
-                                              .withValues(alpha: 0.1),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              20.0,
-                                            ),
-                                            side: BorderSide(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .secondary
-                                                  .withValues(alpha: 0.3),
-                                            ),
-                                          ),
-                                        );
-                                      }).toList(),
-                                    ),
-                                  const SizedBox(height: 12),
-                                  Text(
-                                    unescape.convert(post.title),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleLarge
-                                        ?.copyWith(fontWeight: FontWeight.bold),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    unescape.convert(
-                                      post.excerpt.replaceAll(
-                                        RegExp(r'<[^>]*>'),
-                                        '',
-                                      ),
-                                    ),
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.bodyMedium,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    children: [
-                                      Icon(
-                                        Icons.access_time,
-                                        size: 16,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.secondary,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        calculateReadingTime(post.content),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: Theme.of(
-                                                context,
-                                              ).colorScheme.secondary,
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }, childCount: snapshot.data!.length),
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      final post = feed.feedPosts[index];
+                      return PostCard(post: post);
+                    },
+                    childCount: feed.feedPosts.length,
+                  ),
                 ),
+
+                const SliverToBoxAdapter(child: SizedBox(height: 24)),
               ],
             ),
           );
@@ -436,15 +198,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Text('Belum ada tulisan untuk ditampilkan.'),
-                if (errorMessage.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: Text(
-                      errorMessage,
-                      style: const TextStyle(fontSize: 12, color: Colors.red),
-                    ),
-                  ),
+                Text(
+                  'Belum ada tulisan untuk ditampilkan.',
+                  style: AppTheme.sans(color: colors.inkMuted),
+                ),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: _refreshPosts,
@@ -454,6 +211,191 @@ class _BerandaScreenState extends State<BerandaScreen> {
             ),
           );
         }
+      },
+    );
+  }
+
+  Widget _buildPopularRail(BuildContext context, AppColorTokens colors) {
+    return FutureBuilder<List<Post>>(
+      future: _futurePopularPosts,
+      builder: (context, snapshot) {
+        if (!snapshot.hasData || snapshot.data!.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final postsWithComments = snapshot.data!
+            .where((post) => post.commentCount > 0)
+            .take(5)
+            .toList();
+
+        if (postsWithComments.isEmpty) {
+          return const SizedBox.shrink();
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 4,
+                    height: 20,
+                    decoration: BoxDecoration(
+                      color: colors.terra,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Ramai Dibincangkan',
+                    style: AppTheme.serif(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: colors.ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 228,
+              child: ListView.builder(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                itemCount: postsWithComments.length,
+                itemBuilder: (context, index) {
+                  final post = postsWithComments[index];
+                  final heroTag = 'popular-post-image-${post.id}';
+                  return Container(
+                    width: 196,
+                    margin: const EdgeInsets.only(right: 12.0),
+                    child: Card(
+                      child: InkWell(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => DetailArtikelScreen(
+                                post: post,
+                                heroTag: heroTag,
+                              ),
+                            ),
+                          );
+                        },
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Stack(
+                              children: [
+                                if (post.imageUrl != null)
+                                  Hero(
+                                    tag: heroTag,
+                                    child: CachedNetworkImage(
+                                      imageUrl: post.imageUrl!,
+                                      width: double.infinity,
+                                      height: 104,
+                                      memCacheWidth: 400,
+                                      fit: BoxFit.cover,
+                                      placeholder: (_, _) => Container(
+                                        height: 104,
+                                        color: colors.bgElevated,
+                                      ),
+                                      errorWidget: (_, _, _) => Container(
+                                        height: 104,
+                                        color: colors.bgElevated,
+                                        child: Icon(
+                                          Icons.image_not_supported_outlined,
+                                          size: 24,
+                                          color: colors.inkMuted,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Container(
+                                    height: 104,
+                                    color: colors.accentSoft,
+                                    alignment: Alignment.center,
+                                    child: Icon(
+                                      Icons.menu_book_rounded,
+                                      color: colors.accent,
+                                    ),
+                                  ),
+                                Positioned(
+                                  top: 8,
+                                  left: 8,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: colors.appBarBg.withValues(alpha: 0.9),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      (index + 1).toString().padLeft(2, '0'),
+                                      style: AppTheme.mono(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.all(10.0),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      unescape.convert(post.title),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTheme.serif(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w700,
+                                        color: colors.ink,
+                                        height: 1.24,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.chat_bubble_outline_rounded,
+                                          size: 13,
+                                          color: colors.terra,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          '${post.commentCount} komentar',
+                                          style: AppTheme.mono(
+                                            fontSize: 11.5,
+                                            color: colors.terra,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        );
       },
     );
   }
