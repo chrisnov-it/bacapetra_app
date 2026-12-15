@@ -1,203 +1,99 @@
-# BacaPetra 📱
+# BacaPetra
 
-[![GitHub Repo](https://img.shields.io/badge/GitHub-rebarakaz/bacapetra_app-blue?style=flat&logo=github)](https://github.com/rebarakaz/bacapetra_app)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Flutter](https://img.shields.io/badge/Flutter-3.0+-02569B?style=flat&logo=flutter)](https://flutter.dev)
+[![GitHub Repo](https://img.shields.io/badge/GitHub-chrisnov--it/bacapetra__app-3C746B?style=flat&logo=github)](https://github.com/chrisnov-it/bacapetra_app)
+[![License: MIT](https://img.shields.io/badge/License-MIT-C4542D.svg)](https://opensource.org/licenses/MIT)
+[![Flutter](https://img.shields.io/badge/Flutter-3.32+-02569B?style=flat&logo=flutter)](https://flutter.dev)
 
-A modern Flutter application for reading articles from BacaPetra (bacapetra.co), featuring a clean Material Design interface with dark/light theme support.
-
-## ✨ Features
-
-- 📖 **Article Reading**: Browse and read articles from BacaPetra with smooth scrolling
-- 📊 **Reading Progress Bar**: Visual indicator showing your reading progress in articles
-- 🏷️ **Categories**: Explore articles by categories/rubrics
-- 👤 **Authors**: Discover articles by specific authors
-- 🔍 **Smart Search**: Find articles with powerful search functionality (accessible from AppBar)
-- 🔥 **Popular Posts**: Discover trending articles based on community engagement
-- 🔖 **Bookmarks**: Save favorite articles for later reading
-- 💬 **Comments**: View and interact with article comments
-- 📱 **Offline Reading**: Save articles for offline access
-- 🚀 **Image Caching**: Faster loading and reduced data usage with intelligent image caching
-- 🔤 **Font Scaling**: Adjustable font size for better readability (70%-150%)
-- 🌙 **Theme Support**: Light, dark, and system theme modes
-- 🌐 **WebView Integration**: Open external links seamlessly
-- 🔗 **Social Media Links**: Quick access to BacaPetra's website and Instagram
-- 📱 **Responsive Design**: Optimized for mobile devices with improved navigation UX
-
-## 🏗️ Architecture
-
-This app follows Flutter best practices with a well-organized structure:
-
-```markdown
-lib/
-├── models/          # Data models (Post, Category, Author)
-├── providers/       # State management (Theme, Bookmarks)
-├── screens/         # UI screens/pages
-├── services/        # API services and external integrations
-├── utils/           # Shared utilities and constants
-└── widgets/         # Reusable UI components
-```
-
-### Key Components
-
-- **Models**: Clean data structures for API responses
-- **Providers**: State management using Provider pattern
-- **Services**: Centralized API calls with error handling
-- **Widgets**: Reusable UI components (PostCard, LoadingWidget, ErrorWidget)
-- **Utils**: Shared utilities and app constants
-
-## 🚀 Getting Started
-
-### Prerequisites
-
-- Flutter SDK (3.0 or higher)
-- Dart SDK (3.0 or higher)
-- Android Studio / VS Code with Flutter extensions
-
-### Installation
-
-1. **Clone the repository**
-
-   ```bash
-   git clone https://github.com/rebarakaz/bacapetra_app.git
-   cd bacapetra_app
-   ```
-
-2. **Install dependencies**
-
-   ```bash
-   flutter pub get
-   ```
-
-3. **Run the app**
-
-   ```bash
-   flutter run
-   ```
-
-## 📥 Download
-
-[![Download APK](https://img.shields.io/badge/Download-APK-blue?style=for-the-badge&logo=android)](https://github.com/rebarakaz/bacapetra_app/releases/latest/download/BacaPetra-v1.2.0.apk)
-
-**Latest Release:** [v1.2.0](https://github.com/rebarakaz/bacapetra_app/releases/tag/v1.2.0)
-
-### Build for Production
-
-**Android APK:**
-
-```bash
-flutter build apk --release
-```
-
-**iOS (on macOS):**
-
-```bash
-flutter build ios --release
-```
-
-## 📱 Screenshots
-
-### Home Screen - Article Feed
-
-<img src="assets/images/beranda.jpg" alt="Home Screen" width="300">
-
-### Categories - Browse by Topics
-
-<img src="assets/images/rubrik.jpg" alt="Categories Screen" width="300">
-
-### Search - Find Articles
-
-<img src="assets/images/cari.jpg" alt="Search Screen" width="300">
-
-### Bookmarks - Saved Articles
-
-<img src="assets/images/bookmark.jpg" alt="Bookmarks Screen" width="300">
-
-### Submit Article - Contribute Content
-
-<img src="assets/images/kirim_tulisan.jpg" alt="Submit Article Screen" width="300">
-
-## 🛠️ Technologies Used
-
-- **Flutter**: Cross-platform mobile development
-- **Dart**: Programming language
-- **Provider**: State management
-- **HTTP**: Network requests
-- **HTML Unescape**: HTML content processing
-- **Shared Preferences**: Local data persistence
-- **SQLite**: Offline data storage
-- **Cached Network Image**: Intelligent image caching for performance
-- **URL Launcher**: External link handling
-- **Share Plus**: Social sharing functionality
-- **WebView Flutter**: In-app web content display
-
-## 🔧 Configuration
-
-The app uses the following key configurations:
-
-- **API Base URL**: `https://www.bacapetra.co/wp-json/wp/v2`
-- **Theme Modes**: System, Light, Dark
-- **Pagination**: 10 items per page by default
-
-## 📂 Project Structure Details
-
-```markdown
-lib/
-├── main.dart                    # App entry point
-├── models/
-│   ├── post.dart               # Post model
-│   ├── category.dart           # Category model
-│   ├── author.dart             # Author model
-│   └── comment.dart            # Comment model
-├── providers/
-│   ├── theme_provider.dart     # Theme management
-│   ├── bookmark_provider.dart  # Bookmark management
-│   └── font_size_provider.dart # Font size scaling
-├── screens/
-│   ├── beranda_screen.dart     # Home screen
-│   ├── detail_artikel_screen.dart # Article detail
-│   ├── rubrik_screen.dart      # Categories screen
-│   ├── author_screen.dart      # Author articles
-│   ├── cari_screen.dart        # Search screen
-│   ├── bookmark_screen.dart    # Bookmarks screen
-│   ├── kirim_tulisan_screen.dart # Submit article
-│   └── offline_screen.dart     # Offline reading
-├── services/
-│   ├── api_service.dart        # API service layer
-│   └── database_helper.dart    # SQLite database management
-├── utils/
-│   ├── constants.dart          # App constants
-│   ├── html_utils.dart         # HTML utilities
-│   └── helpers.dart            # Helper functions
-└── widgets/
-    ├── post_card.dart          # Article card widget
-    ├── loading_widget.dart     # Loading indicator
-    ├── error_widget.dart       # Error display widget
-    └── comments_section.dart   # Comments display widget
-```
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- [BacaPetra](https://www.bacapetra.co) for providing the content API
-- Flutter community for excellent documentation and packages
-- Material Design for beautiful UI components
-
-## 📞 Support
-
-If you have any questions or issues, please open an issue on GitHub or contact the development team.
+Aplikasi mobile resmi **BacaPetra — Menjadi Baik dengan Membaca**, ruang sastra dan literasi digital yang dikelola oleh **Yayasan Klub Buku Petra** (Ruteng, Flores, NTT) sejak 2018.
 
 ---
 
-**Happy Reading! 📚**
+## Fitur Utama (v2.0)
+
+- **Desain Editorial Material 3 (Palet 60–30–10)**: Kanvas Kertas Hangat (`#FBFAF7` / `#111514`), **Hijau Petra (`#3C746B`)**, dan aksen **Terakota (`#C4542D`)**, lengkap dengan **Pita Tenun** dan **Palet Tenun** per rubrik.
+- **Tipografi Sastra Nyaman Dibaca**: Menggunakan **Newsreader** (judul & isi bacaan), **Plus Jakarta Sans** (UI/navigasi), dan **JetBrains Mono** (metadata), dilengkapi kontrol **Ukuran Huruf (70%–150%)**.
+- **Beranda Editorial & Kartu Puisi**: Menampilkan **Hero Tajuk Utama**, rail **Ramai Dibincangkan**, cuplikan bersih tanpa bocoran bio penulis, dan **Kartu Puisi** yang menjaga 3–4 larik pertama tetap berbaris utuh.
+- **Pemisahan Penulis & Penerjemah + Profil Penulis**: Menampilkan kredit akurat (`Penulis, terj. Penerjemah`) serta halaman **Profil Penulis** dengan foto potret, biografi, dan daftar karya.
+- **Bacaan Puisi & Galeri Foto**: Tata bait dan jeda baris puisi terjaga presisi, serta galeri foto klasik tampil dalam grid 2–3 kolom dengan fitur zoom layar penuh.
+- **Komentar Native In-App**: Kirim komentar dan **Balas** (*nested replies*) langsung dari aplikasi ke antrean moderasi redaksi.
+- **Bookmark, Bacaan Offline (SQLite), & Reading Progress**: Simpan tulisan favorit dan baca tanpa koneksi internet, lengkap dengan Light Mode & Dark Mode.
+
+---
+
+## Unduh & Cara Instalasi
+
+Buka halaman **[GitHub Releases](https://github.com/chrisnov-it/bacapetra_app/releases)** untuk mengunduh rilis terbaru (termasuk rilis beta untuk redaksi & beta testers).
+
+### 1. Android (`.apk`)
+1. Unduh file **`BacaPetra-v*.apk`** dari halaman [Releases](https://github.com/chrisnov-it/bacapetra_app/releases).
+2. Buka file `.apk` di perangkat Android Anda.
+3. Jika diminta, aktifkan izin **Instal aplikasi dari sumber tidak dikenal (*Install unknown apps*)** untuk browser/file manager Anda, lalu tekan **Instal**.
+
+### 2. iPhone / iOS (`.ipa` *Unsigned* — untuk Redaksi & Beta Testers)
+Karena aplikasi belum dipublikasikan di Apple App Store, rilis iOS disediakan dalam bentuk file **`BacaPetra-v*-ios-unsigned.ipa`** (*unsigned*) yang dapat dipasang secara *sideload* menggunakan Apple ID pribadi Anda:
+
+#### Opsi A — Menggunakan Sideloadly (Windows / macOS — Paling Mudah)
+1. Unduh dan pasang **[Sideloadly](https://sideloadly.io/)** di komputer Windows atau Mac Anda *(pengguna Windows juga perlu iTunes & iCloud versi non-Microsoft Store sesuai petunjuk di situs Sideloadly)*.
+2. Unduh file **`BacaPetra-v*-ios-unsigned.ipa`** dari halaman [Releases](https://github.com/chrisnov-it/bacapetra_app/releases).
+3. Hubungkan iPhone ke komputer menggunakan kabel USB, lalu pilih **Trust This Computer** di layar iPhone.
+4. Buka **Sideloadly**, seret file `.ipa` ke kotak IPA, masukkan **Apple ID** Anda, lalu klik **Start**.
+5. Setelah selesai, buka di iPhone: **Settings → General → VPN & Device Management** → pilih Apple ID Anda → ketuk **Trust**.
+6. Jika diminta di iOS 16+, aktifkan **Developer Mode** di **Settings → Privacy & Security → Developer Mode** lalu restart iPhone.
+7. Buka aplikasi **BacaPetra** di layar utama iPhone Anda.
+
+#### Opsi B — Menggunakan AltStore / SideStore
+1. Jika iPhone Anda sudah terpasang **[AltStore](https://altstore.io/)** atau **[SideStore](https://sidestore.io/)**, unduh file **`BacaPetra-v*-ios-unsigned.ipa`** langsung lewat Safari di iPhone.
+2. Buka aplikasi AltStore / SideStore → tab **My Apps** → ketuk tombol **`+`** di kiri atas → pilih file `.ipa` BacaPetra.
+3. Tunggu proses *signing* & instalasi selesai, lalu buka aplikasi **BacaPetra**.
+
+> **Catatan iOS *Unsigned*:** Aplikasi yang di-sideload memakai Apple ID gratis perlu di-*refresh* setiap 7 hari sekali (AltStore/SideStore dapat melakukan ini secara otomatis lewat Wi-Fi).
+
+---
+
+## Arsitektur Proyek
+
+```text
+lib/
+├── main.dart                # Entry point, MultiProvider, Material 3 Shell & Drawer
+├── theme/                   # Sistem desain v2.0 (app_colors, rubrik_colors, app_theme)
+├── models/                  # Post, Category, Author, Comment
+├── providers/               # ThemeProvider, BookmarkProvider, FontSizeProvider
+├── services/                # ApiService (WP REST API), DatabaseHelper (SQLite)
+├── screens/                 # Beranda, Rubrik, Populer, KirimTulisan, DetailArtikel, Author, Cari, Bookmark, Offline, Webview
+├── widgets/                 # PostCard, HeroCard, CommentsSection, LoadingWidget, ErrorWidget
+└── utils/                   # AppConstants, html_utils, helpers
+```
+
+---
+
+## Pengembangan Lokal
+
+### Prasyarat
+- Flutter SDK (`stable`, Dart SDK `^3.8.1`)
+- Android Studio / Xcode (untuk build iOS di macOS)
+
+### Menjalankan Aplikasi
+```bash
+git clone https://github.com/chrisnov-it/bacapetra_app.git
+cd bacapetra_app
+flutter pub get
+flutter run
+```
+
+### Pengujian & Build
+```bash
+flutter analyze
+flutter test
+flutter build apk --release
+```
+
+---
+
+## Riwayat Perubahan & Lisensi
+
+- Lihat [CHANGELOG.md](CHANGELOG.md) untuk daftar lengkap perubahan tiap versi.
+- Dirilis di bawah lisensi **MIT** — lihat [LICENSE](LICENSE).
+
+---
+
+**Menjadi Baik dengan Membaca — Yayasan Klub Buku Petra**

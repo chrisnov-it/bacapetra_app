@@ -66,12 +66,15 @@ upload-keystore.jks
 flutter_*.log
 build_log.txt
 
-# Shell scripts (optional - uncomment if you want to exclude)
-# build_beta.sh
-
-# Beta/Development documentation
+# Internal / Personal documentation & local helper scripts
+AGENTS.md
+UI_UX_ROADMAP_v2.md
 BETA_README.md
+POWERSHELL_COMMANDS.md
+RELEASE_AUTOMATION.md
 future_feature_roadmap.md
+build_beta.sh
+upload_release.ps1
 
 # IDE-specific files
 .qoderignore
