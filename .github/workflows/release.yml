@@ -41,10 +41,11 @@ jobs:
           distribution: 'zulu'
           java-version: '17'
 
-      - name: Setup Flutter (stable)
+      - name: Setup Flutter (3.47.7)
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          flutter-version: '3.47.7'
           cache: true
 
       - name: Get dependencies
@@ -74,7 +75,7 @@ jobs:
           fi
 
       - name: Build Android Release APK
-        run: flutter build apk --release --android-skip-build-dependency-validation
+        run: flutter build apk --release
 
       - name: Rename APK
         run: mv build/app/outputs/flutter-apk/app-release.apk "BacaPetra-${{ steps.vars.outputs.tag }}.apk"
@@ -87,7 +88,7 @@ jobs:
 
   build-ios-unsigned:
     name: Build iOS Unsigned IPA
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -101,10 +102,11 @@ jobs:
             echo "tag=${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Setup Flutter (stable)
+      - name: Setup Flutter (3.47.7)
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
+          flutter-version: '3.47.7'
           cache: true
 
       - name: Get dependencies
